@@ -17,59 +17,67 @@ cat <<'EOF'
  \ \ /\ / / / _` | / __|| |/ / / _ \| __|
   \ V  V / | (_| || (__ |   < |  __/| |_
    \_/\_/   \__,_| \___||_|\_\ \___|\___|
-        self-hosted discord attack panel
+        by whitiger · self-hosted attack panel
 EOF
 printf "${N}\n"
-printf "${Y}The author is not responsible for anything. See DISCLAIMER in README.md.${N}\n\n"
+printf "${Y}The author is not responsible for anything. Read the disclaimer.${N}\n"
+printf "${Y}Press Enter on anything to keep the default.${N}\n\n"
 
 [[ $EUID -eq 0 ]] || die "Run as root: sudo ./install.sh"
 [[ -f main.py ]] || die "main.py missing - run from the repo root"
 
-say "Installing system packages..."
+say "Installing packages..."
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq python3 python3-venv python3-pip >/dev/null
 ok "packages ready"
 
 echo
-say "================= CONFIGURATION ================="
-echo
-
-read -rsp "$(printf "${B}Bot token (hidden): ${N}")" TOKEN; echo
+say "=== STEP 1 of 4 · the bot account ==="
+read -rsp "$(printf "${B}Bot token (hidden, from the dev portal): ${N}")" TOKEN; echo
 [[ -n "$TOKEN" ]] || die "token required"
 
-read -rp "$(printf "${B}Owner Discord ID: ${N}")" OWNER
-[[ "$OWNER" =~ ^[0-9]{15,21}$ ]] || die "owner id must be numeric"
-
-read -rp "$(printf "${B}Access role ID (can attack) [0 = everyone]: ${N}")" ROLE
-ROLE="${ROLE:-0}"
-
-read -rp "$(printf "${B}Admin role ID (gives credits) [0 = owner only]: ${N}")" AROLE
-AROLE="${AROLE:-0}"
+read -rp "$(printf "${B}Your Discord ID (right click yourself > Copy ID): ${N}")" OWNER
+[[ "$OWNER" =~ ^[0-9]{15,21}$ ]] || die "must be a numeric ID"
 
 echo
-say "Profile: 1) attack  2) recon  3) hybrid"
-read -rp "Choose [3]: " PSEL
-case "${PSEL:-3}" in 1) PROF="attack";; 2) PROF="recon";; *) PROF="hybrid";; esac
+say "=== STEP 2 of 4 · who is allowed to use it ==="
+read -rp "$(printf "${B}Role ID allowed to attack [0 = everyone]: ${N}")" ROLE; ROLE="${ROLE:-0}"
+read -rp "$(printf "${B}Role ID allowed to hand out credits [0 = owner only]: ${N}")" AROLE; AROLE="${AROLE:-0}"
 
 echo
-say "Attack backend: 1) cybermoon (free API)  2) custom  3) simulate"
-read -rp "Choose [1]: " DSEL
-case "${DSEL:-1}" in 1) PROV="cybermoon";; 2) PROV="custom";; *) PROV="simulate";; esac
+say "=== STEP 3 of 4 · what it can do ==="
+echo "  1) everything   (attacks + recon + web hacking)"
+echo "  2) recon only   (no attacks)"
+read -rp "Choose [1]: " PSEL
+case "${PSEL:-1}" in 2) PROF="recon";; *) PROF="hybrid";; esac
+
+echo
+echo "  1) cybermoon   real attacks, free API key needed"
+echo "  2) custom      you already have an API"
+echo "  3) simulate    fake, nothing gets hit (good for testing)"
+read -rp "Choose [3]: " DSEL
+case "${DSEL:-3}" in 1) PROV="cybermoon";; 2) PROV="custom";; *) PROV="simulate";; esac
 
 KEY=""; CURL_TPL=""
-if [[ "$PROV" == "cybermoon" ]]; then read -rp "cybermoon API key (blank = set later): " KEY
+if [[ "$PROV" == "cybermoon" ]]; then
+  read -rp "cybermoon API key (blank = add later with /owner provider): " KEY
 elif [[ "$PROV" == "custom" ]]; then
   read -rp "Custom URL template ({key} {host} {port} {time} {method}): " CURL_TPL
   read -rp "Custom API key (blank if none): " KEY
 fi
 
+echo
+say "=== STEP 4 of 4 · looks and prices ==="
+read -rp "$(printf "${B}Bot display name [WACKER BOT]: ${N}")" BNAME; BNAME="${BNAME:-WACKER BOT}"
+read -rp "$(printf "${B}Accent colour hex [\#9B30FF]: ${N}")" BCOLOR; BCOLOR="${BCOLOR:-#9B30FF}"
+read -rp "$(printf "${B}Footer text [by whitiger]: ${N}")" BFOOT; BFOOT="${BFOOT:-by whitiger}"
+read -rp "$(printf "${B}Logo image URL (blank = none): ${N}")" BTHUMB
+
 read -rp "$(printf "${B}Log channel ID [0 = none]: ${N}")" LOGCHAN; LOGCHAN="${LOGCHAN:-0}"
 read -rp "$(printf "${B}Start credits [50]: ${N}")" START; START="${START:-50}"
 read -rp "$(printf "${B}Invite reward [10]: ${N}")" INV; INV="${INV:-10}"
-read -rp "$(printf "${B}IP-check cost [30]: ${N}")" IPCOST; IPCOST="${IPCOST:-30}"
 read -rp "$(printf "${B}Attack cooldown seconds [20]: ${N}")" COOL; COOL="${COOL:-20}"
-read -rp "$(printf "${B}Max concurrent attacks [2]: ${N}")" CONC; CONC="${CONC:-2}"
 
 echo
 read -rp "Install now? [Y/n]: " C
@@ -83,32 +91,37 @@ ok "dependencies installed"
 
 mkdir -p "$DIR/data"; chmod 700 "$DIR/data"
 
-TOKEN="$TOKEN" OWNER="$OWNER" ROLE="$ROLE" AROLE="$AROLE" PROF="$PROF" \
-PROV="$PROV" KEY="$KEY" CURL_TPL="$CURL_TPL" LOGCHAN="$LOGCHAN" START="$START" \
-INV="$INV" IPCOST="$IPCOST" COOL="$COOL" CONC="$CONC" python3 - <<'PY'
+TOKEN="$TOKEN" OWNER="$OWNER" ROLE="$ROLE" AROLE="$AROLE" PROF="$PROF" PROV="$PROV" \
+KEY="$KEY" CURL_TPL="$CURL_TPL" LOGCHAN="$LOGCHAN" START="$START" INV="$INV" \
+COOL="$COOL" BNAME="$BNAME" BCOLOR="$BCOLOR" BFOOT="$BFOOT" BTHUMB="$BTHUMB" python3 - <<'PY'
 import json, os
 e = os.environ
 cfg = {
-  "token": e["TOKEN"],
-  "owner_ids": [int(e["OWNER"])],
+  "token": e["TOKEN"], "owner_ids": [int(e["OWNER"])],
   "admin_role_ids": [int(e["AROLE"])] if e["AROLE"] != "0" else [],
   "access_role_ids": [int(e["ROLE"])] if e["ROLE"] != "0" else [],
-  "profile": e["PROF"],
-  "provider": e["PROV"],
-  "provider_api_key": e["KEY"],
-  "custom_api_url": e["CURL_TPL"],
+  "profile": e["PROF"], "provider": e["PROV"],
+  "provider_api_key": e["KEY"], "custom_api_url": e["CURL_TPL"],
   "log_channel_id": int(e["LOGCHAN"]),
   "maintenance": False, "maintenance_reason": "",
+  "author": "whitiger",
+  "brand": {"name": e["BNAME"], "color": e["BCOLOR"], "footer": e["BFOOT"],
+            "thumbnail": e["BTHUMB"], "emoji": ""},
   "economy": {"start_credits": int(e["START"]), "invite_reward": int(e["INV"]),
-              "daily_reward": 25, "ipcheck_cost": int(e["IPCOST"]),
-              "portscan_cost": 15, "headers_cost": 10, "transfer_tax_percent": 5},
-  "limits": {"max_concurrent_per_user": int(e["CONC"]),
-             "cooldown_seconds": int(e["COOL"]), "max_duration": 300},
+              "daily_reward": 25, "ipcheck_cost": 30, "portscan_cost": 15,
+              "headers_cost": 10, "dns_cost": 10, "sub_cost": 20, "tech_cost": 10,
+              "dirs_cost": 25, "ssl_cost": 15, "cors_cost": 10, "sqli_cost": 40,
+              "xss_cost": 35, "brute_cost": 60, "strike_multiplier": 2,
+              "transfer_tax_percent": 5},
+  "limits": {"max_concurrent_per_user": 2, "cooldown_seconds": int(e["COOL"]),
+             "max_duration": 600},
+  "attack": {"confirm_timeout": 60, "probe_interval": 15, "probe_count": 2},
   "modes": {
     "low":    {"cost": 5,   "duration": 60,  "power": "1x",  "method": "UDP"},
     "medium": {"cost": 15,  "duration": 120, "power": "3x",  "method": "UDP"},
-    "high":   {"cost": 40,  "duration": 180, "power": "8x",  "method": "TCP"},
-    "nuke":   {"cost": 100, "duration": 300, "power": "MAX", "method": "HTTP"}},
+    "high":   {"cost": 40,  "duration": 240, "power": "8x",  "method": "TCP"},
+    "nuke":   {"cost": 100, "duration": 420, "power": "MAX", "method": "HTTP"},
+    "god":    {"cost": 250, "duration": 600, "power": "GOD", "method": "BYPASS"}},
   "monitor": {"enabled": True, "interval": 30, "cpu_threshold": 85,
               "ram_threshold": 85, "cooldown": 900},
 }
@@ -143,15 +156,15 @@ touch /var/log/wacker-bot.log
 systemctl daemon-reload
 systemctl enable wacker-bot >/dev/null 2>&1
 systemctl restart wacker-bot
-sleep 4
+sleep 5
 
 if systemctl is-active --quiet wacker-bot; then ok "service running"
-else tail -n 30 /var/log/wacker-bot.log; die "start failed - fix above then: systemctl restart wacker-bot"; fi
+else tail -n 30 /var/log/wacker-bot.log; die "failed - fix above, then systemctl restart wacker-bot"; fi
 
 echo
-ok "installed at $DIR"
-echo "Invite (replace YOUR_APP_ID):"
+ok "installed"
+echo "Invite URL (replace YOUR_APP_ID):"
 echo "https://discord.com/api/oauth2/authorize?client_id=YOUR_APP_ID&permissions=2147601440&scope=bot%20applications.commands"
 echo
-printf "manage: systemctl status|restart|stop wacker-bot\nlogs:   tail -f /var/log/wacker-bot.log\n"
-printf "${Y}Enable 'Server Members Intent' in the dev portal or invites won't track.${N}\n"
+printf "logs: tail -f /var/log/wacker-bot.log\n"
+printf "${Y}Now enable 'Server Members Intent' in the dev portal or invites break.${N}\n"

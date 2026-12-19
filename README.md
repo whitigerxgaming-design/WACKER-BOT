@@ -1,12 +1,16 @@
 # WACKER BOT
 
-Discord attack panel with credit economy, role gating, recon suite and owner monitoring.
-One command to install.
+A dangerous little Discord attack panel. Self-hosted, one-command install, credit
+economy, role gating, recon suite, owner alerts.
 
-## Install
+**The author is not responsible for anything.** See the disclaimer at the bottom.
+
+---
+
+## Quick start
 
 ```bash
-git clone https://github.com/evilsaad0-hash/vps-deploy-bot-v1.git
-cd vps-deploy-bot-v1
+git clone https://github.com/whitigerxgaming-design/WACKER-BOT.git
+cd WACKER-BOT
 chmod +x install.sh
 sudo ./install.sh

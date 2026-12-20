@@ -2,8 +2,8 @@
 
 Self-hosted Discord attack and recon panel. Made by **whitiger**.
 
-No API key. The bot floods straight from your own VPS, so it counts every packet
-itself and DMs you live stats while it runs.
+Buttons before you pay. Live DM progress while it runs. Full economy. Role gating.
+Recon, injection testing and password guessing included.
 
 **The author is not responsible for anything.**
 

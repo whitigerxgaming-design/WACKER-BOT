@@ -1,13 +1,13 @@
 # WACKER BOT
 
-A dangerous little Discord attack panel. Self-hosted, one-command install, credit
-economy, role gating, recon suite, owner alerts.
+Self-hosted Discord attack and recon panel. Made by **whitiger**.
 
-**The author is not responsible for anything.** See the disclaimer at the bottom.
+No API key. The bot floods straight from your own VPS, so it counts every packet
+itself and DMs you live stats while it runs.
 
----
+**The author is not responsible for anything.**
 
-## Quick start
+## Install
 
 ```bash
 git clone https://github.com/whitigerxgaming-design/WACKER-BOT.git

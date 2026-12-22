@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
-# WACKER BOT installer
 set -euo pipefail
 
 P='\033[95m'; G='\033[92m'; Y='\033[93m'; R='\033[91m'; B='\033[96m'; N='\033[0m'
 say(){ printf "${P}[WACKER]${N} %s\n" "$*"; }
 ok(){ printf "${G}[ OK ]${N} %s\n" "$*"; }
-warn(){ printf "${Y}[WARN]${N} %s\n" "$*"; }
 die(){ printf "${R}[FAIL]${N} %s\n" "$*" >&2; exit 1; }
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; cd "$DIR"
@@ -20,11 +18,11 @@ cat <<'EOF'
         by whitiger · no api key needed
 EOF
 printf "${N}\n"
-printf "${Y}The author is not responsible for anything. Read the disclaimer.${N}\n"
-printf "${Y}Press Enter on anything to keep the default.${N}\n\n"
+printf "${Y}The author is not responsible for anything.${N}\n"
+printf "${Y}Enter keeps every default.${N}\n\n"
 
 [[ $EUID -eq 0 ]] || die "Run as root: sudo ./install.sh"
-[[ -f main.py ]] || die "main.py missing - run from the repo root"
+[[ -f main.py ]] || die "main.py missing"
 
 say "Installing packages..."
 export DEBIAN_FRONTEND=noninteractive
@@ -33,36 +31,36 @@ apt-get install -y -qq python3 python3-venv python3-pip >/dev/null
 ok "packages ready"
 
 echo
-say "=== STEP 1 of 5 · bot account ==="
+say "=== 1/5 · bot account ==="
 read -rsp "$(printf "${B}Bot token (hidden): ${N}")" TOKEN; echo
 [[ -n "$TOKEN" ]] || die "token required"
 read -rp "$(printf "${B}Your Discord ID: ${N}")" OWNER
-[[ "$OWNER" =~ ^[0-9]{15,21}$ ]] || die "must be a numeric ID"
+[[ "$OWNER" =~ ^[0-9]{15,21}$ ]] || die "numeric ID required"
 
 echo
-say "=== STEP 2 of 5 · how should the bot run? ==="
-echo "  1) economy  - people earn credits and spend them on attacks"
-echo "  2) free     - no credits, everyone just uses it"
+say "=== 2/5 · mode ==="
+echo "  1) economy  - credits, people earn then spend"
+echo "  2) free     - no credits, everyone can use it"
 read -rp "Choose [1]: " MSEL
 case "${MSEL:-1}" in 2) ACCESS="open";; *) ACCESS="economy";; esac
 
 echo
-say "=== STEP 3 of 5 · who may use it ==="
-read -rp "$(printf "${B}Role ID allowed to use it [0 = everyone]: ${N}")" ROLE; ROLE="${ROLE:-0}"
-read -rp "$(printf "${B}Role ID allowed to manage credits [0 = owner only]: ${N}")" AROLE; AROLE="${AROLE:-0}"
+say "=== 3/5 · roles ==="
+read -rp "$(printf "${B}Role allowed to use it [0 = everyone]: ${N}")" ROLE; ROLE="${ROLE:-0}"
+read -rp "$(printf "${B}Role allowed to manage credits [0 = owner only]: ${N}")" AROLE; AROLE="${AROLE:-0}"
 
 echo
-say "=== STEP 4 of 5 · power limits (press Enter for safe defaults) ==="
+say "=== 4/5 · power caps ==="
 read -rp "$(printf "${B}Max workers per attack [200]: ${N}")" WORKERS; WORKERS="${WORKERS:-200}"
-read -rp "$(printf "${B}Max UDP packets per second [40000]: ${N}")" PPS; PPS="${PPS:-40000}"
-read -rp "$(printf "${B}Cooldown seconds between attacks [20]: ${N}")" COOL; COOL="${COOL:-20}"
-read -rp "$(printf "${B}Max concurrent attacks per user [2]: ${N}")" CONC; CONC="${CONC:-2}"
+read -rp "$(printf "${B}Max UDP packets/sec [40000]: ${N}")" PPS; PPS="${PPS:-40000}"
+read -rp "$(printf "${B}Max slowloris sockets [800]: ${N}")" SOCK; SOCK="${SOCK:-800}"
+read -rp "$(printf "${B}Cooldown seconds [20]: ${N}")" COOL; COOL="${COOL:-20}"
+read -rp "$(printf "${B}Max attacks at once per user [2]: ${N}")" CONC; CONC="${CONC:-2}"
 
 echo
-say "=== STEP 5 of 5 · looks ==="
-read -rp "$(printf "${B}Bot display name [WACKER BOT]: ${N}")" BNAME; BNAME="${BNAME:-WACKER BOT}"
+say "=== 5/5 · looks (footer is locked to 'by whitiger') ==="
+read -rp "$(printf "${B}Bot name [WACKER BOT]: ${N}")" BNAME; BNAME="${BNAME:-WACKER BOT}"
 read -rp "$(printf "${B}Accent colour [\#9B30FF]: ${N}")" BCOLOR; BCOLOR="${BCOLOR:-#9B30FF}"
-read -rp "$(printf "${B}Footer [by whitiger]: ${N}")" BFOOT; BFOOT="${BFOOT:-by whitiger}"
 read -rp "$(printf "${B}Logo URL (blank = none): ${N}")" BTHUMB
 read -rp "$(printf "${B}Log channel ID [0 = none]: ${N}")" LOGCHAN; LOGCHAN="${LOGCHAN:-0}"
 
@@ -85,8 +83,8 @@ ok "dependencies installed"
 mkdir -p "$DIR/data"; chmod 700 "$DIR/data"
 
 TOKEN="$TOKEN" OWNER="$OWNER" ROLE="$ROLE" AROLE="$AROLE" ACCESS="$ACCESS" \
-WORKERS="$WORKERS" PPS="$PPS" COOL="$COOL" CONC="$CONC" BNAME="$BNAME" \
-BCOLOR="$BCOLOR" BFOOT="$BFOOT" BTHUMB="$BTHUMB" LOGCHAN="$LOGCHAN" \
+WORKERS="$WORKERS" PPS="$PPS" SOCK="$SOCK" COOL="$COOL" CONC="$CONC" \
+BNAME="$BNAME" BCOLOR="$BCOLOR" BTHUMB="$BTHUMB" LOGCHAN="$LOGCHAN" \
 START="$START" INV="$INV" python3 - <<'PY'
 import json, os
 e = os.environ
@@ -96,11 +94,11 @@ cfg = {
   "access_role_ids": [int(e["ROLE"])] if e["ROLE"] != "0" else [],
   "access_mode": e["ACCESS"], "profile": "hybrid",
   "log_channel_id": int(e["LOGCHAN"]),
-  "maintenance": False, "maintenance_reason": "", "author": "whitiger",
-  "brand": {"name": e["BNAME"], "color": e["BCOLOR"], "footer": e["BFOOT"],
-            "thumbnail": e["BTHUMB"]},
+  "maintenance": False, "maintenance_reason": "",
+  "brand": {"name": e["BNAME"], "color": e["BCOLOR"], "thumbnail": e["BTHUMB"]},
   "engine": {"max_workers": int(e["WORKERS"]), "max_pps": int(e["PPS"]),
-             "probe_interval": 15, "probe_count": 3, "udp_payload": 1024},
+             "max_sockets": int(e["SOCK"]), "probe_interval": 15,
+             "probe_count": 3, "udp_payload": 1024, "req_timeout": 6},
   "economy": {"start_credits": int(e["START"]), "invite_reward": int(e["INV"]),
               "daily_reward": 25, "ipcheck_cost": 30, "portscan_cost": 15,
               "headers_cost": 10, "dns_cost": 10, "sub_cost": 20, "tech_cost": 10,
@@ -109,7 +107,7 @@ cfg = {
               "openredir_cost": 15, "methods_cost": 10, "strike_multiplier": 2,
               "transfer_tax_percent": 5},
   "limits": {"max_concurrent_per_user": int(e["CONC"]),
-             "cooldown_seconds": int(e["COOL"]), "max_duration": 600},
+             "cooldown_seconds": int(e["COOL"]), "max_duration": 900},
   "modes": {
     "low":    {"cost": 5,   "duration": 60,  "power": "1x",  "workers": 25,  "pps": 2000},
     "medium": {"cost": 15,  "duration": 120, "power": "3x",  "workers": 60,  "pps": 8000},
@@ -122,7 +120,7 @@ cfg = {
 open("config.json", "w").write(json.dumps(cfg, indent=2))
 os.chmod("config.json", 0o600)
 PY
-ok "config.json written"
+ok "config written"
 
 printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"\nexec ./venv/bin/python main.py\n' > "$DIR/run.sh"
 chmod +x "$DIR/run.sh"
@@ -140,6 +138,7 @@ ExecStart=$DIR/venv/bin/python main.py
 Restart=always
 RestartSec=5
 LimitNOFILE=65535
+LimitNPROC=65535
 StandardOutput=append:/var/log/wacker-bot.log
 StandardError=append:/var/log/wacker-bot.log
 
@@ -148,13 +147,17 @@ WantedBy=multi-user.target
 EOF
 
 touch /var/log/wacker-bot.log
+sysctl -w net.ipv4.ip_local_port_range="1024 65535" >/dev/null 2>&1 || true
+sysctl -w net.ipv4.tcp_tw_reuse=1 >/dev/null 2>&1 || true
+sysctl -w net.core.somaxconn=65535 >/dev/null 2>&1 || true
+
 systemctl daemon-reload
 systemctl enable wacker-bot >/dev/null 2>&1
 systemctl restart wacker-bot
 sleep 5
 
-if systemctl is-active --quiet wacker-bot; then ok "service running"
-else tail -n 30 /var/log/wacker-bot.log; die "failed - fix above then systemctl restart wacker-bot"; fi
+if systemctl is-active --quiet wacker-bot; then ok "running"
+else tail -n 30 /var/log/wacker-bot.log; die "failed - fix above"; fi
 
 echo
 ok "installed"
@@ -163,4 +166,3 @@ echo "https://discord.com/api/oauth2/authorize?client_id=YOUR_APP_ID&permissions
 echo
 printf "logs: tail -f /var/log/wacker-bot.log\n"
 printf "${Y}Enable 'Server Members Intent' in the dev portal.${N}\n"
-printf "${Y}Attack power depends on your VPS bandwidth, not on any API.${N}\n"
